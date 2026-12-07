@@ -51,6 +51,39 @@
       <p class="sub">Your academic dashboard</p>
     </div>
 
+    <section class="today-panel panel" aria-labelledby="todayTitle">
+      <div class="today-heading">
+        <div>
+          <span class="today-eyebrow">Daily overview</span>
+          <h2 id="todayTitle">Today</h2>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="location.href='assignments.html'">View assignments</button>
+      </div>
+      <div class="today-stats">
+        <div class="today-stat">
+          <span class="today-stat-icon">📌</span>
+          <div>
+            <strong id="pendingAssignmentCount">0</strong>
+            <span>Pending assignments</span>
+          </div>
+        </div>
+        <div class="today-stat">
+          <span class="today-stat-icon">📢</span>
+          <div>
+            <strong id="noticeCount">0</strong>
+            <span>Class notices</span>
+          </div>
+        </div>
+        <div class="today-stat">
+          <span class="today-stat-icon">⏰</span>
+          <div>
+            <strong id="nextDeadline">None</strong>
+            <span>Next deadline</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="grid">
 
       <div class="card">

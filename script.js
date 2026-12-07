@@ -172,6 +172,36 @@ function initDashboard() {
   const welcome = document.getElementById("welcome");
   if (!welcome) return;
   welcome.textContent = "Welcome, " + getUser() + " 👋";
+
+  const assignments = safeJsonGet("assignments", []);
+  const notices = safeJsonGet("notices", []);
+  const pending = assignments.filter(a => !a.done);
+
+  const pendingCount = document.getElementById("pendingAssignmentCount");
+  const noticeCount = document.getElementById("noticeCount");
+  const nextDeadline = document.getElementById("nextDeadline");
+
+  if (pendingCount) pendingCount.textContent = String(pending.length);
+  if (noticeCount) noticeCount.textContent = String(notices.length);
+
+  if (nextDeadline) {
+    const upcoming = pending
+      .filter(a => a.deadline)
+      .map(a => ({ title: a.title, time: new Date(a.deadline).getTime() }))
+      .filter(a => Number.isFinite(a.time) && a.time >= Date.now())
+      .sort((a, b) => a.time - b.time)[0];
+
+    if (!upcoming) {
+      nextDeadline.textContent = "None";
+      nextDeadline.title = "No upcoming deadlines";
+    } else {
+      nextDeadline.textContent = new Date(upcoming.time).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric"
+      });
+      nextDeadline.title = upcoming.title;
+    }
+  }
 }
 
 /* ---------- DOUBTS ---------- */
@@ -325,23 +355,72 @@ function saveEditNote() {
 function addAssignment() {
   const titleEl = document.getElementById("assignmentTitle");
   const descEl = document.getElementById("assignmentDesc");
+  const deadlineEl = document.getElementById("assignmentDeadline");
   const title = titleEl.value.trim();
   const desc = descEl.value.trim();
+  const deadline = deadlineEl ? deadlineEl.value : "";
 
   if (!title) {
     showNotification("Assignment title is required");
     return;
   }
 
+  if (deadline && Number.isNaN(new Date(deadline).getTime())) {
+    showNotification("Please choose a valid due date");
+    return;
+  }
+
   let assignments = safeJsonGet("assignments", []);
-  assignments.unshift({ id: Date.now(), title, desc, done: false });
+  assignments.unshift({ id: Date.now(), title, desc, deadline: deadline || null, done: false });
   safeJsonSet("assignments", assignments);
 
   titleEl.value = "";
   descEl.value = "";
+  if (deadlineEl) deadlineEl.value = "";
 
   loadAssignments();
   showNotification("Assignment added");
+}
+
+function getDeadlineState(deadline, done) {
+  if (!deadline) {
+    return { label: "No deadline", className: "tag-neutral" };
+  }
+
+  if (done) {
+    return { label: "Completed", className: "tag-success" };
+  }
+
+  const dueTime = new Date(deadline).getTime();
+  if (Number.isNaN(dueTime)) {
+    return { label: "No deadline", className: "tag-neutral" };
+  }
+
+  const now = Date.now();
+  const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+  if (dueTime < now) {
+    return { label: "Overdue", className: "tag-danger" };
+  }
+  if (dueTime - now <= millisecondsPerDay) {
+    return { label: "Due soon", className: "tag-pending" };
+  }
+  return { label: "Upcoming", className: "tag-neutral" };
+}
+
+function formatDeadline(deadline) {
+  if (!deadline) return "No deadline set";
+
+  const date = new Date(deadline);
+  if (Number.isNaN(date.getTime())) return "No deadline set";
+
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
 }
 
 function loadAssignments() {
@@ -356,15 +435,25 @@ function loadAssignments() {
     return;
   }
 
-  assignments.forEach(a => {
+  const sortedAssignments = [...assignments].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (!a.deadline) return 1;
+    if (!b.deadline) return -1;
+    return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+  });
+
+  sortedAssignments.forEach(a => {
     const div = document.createElement("div");
-    div.className = "card";
+    div.className = "card assignment-card";
+    const deadlineState = getDeadlineState(a.deadline, a.done);
     div.innerHTML = `
       <div class="assignment-row">
         <div class="a-info">
           <div class="a-title ${a.done ? "done" : ""}">${escapeHtml(a.title)}</div>
           ${a.desc ? `<div class="a-desc">${escapeHtml(a.desc)}</div>` : ""}
+          <div class="assignment-deadline">📅 ${escapeHtml(formatDeadline(a.deadline))}</div>
         </div>
+        <span class="tag ${deadlineState.className}">${deadlineState.label}</span>
         <span class="tag ${a.done ? "tag-success" : "tag-pending"}">${a.done ? "Done" : "Pending"}</span>
         <button onclick="toggleAssignment(${a.id})" title="Toggle status">${a.done ? "↺" : "✓"}</button>
         <button onclick="deleteAssignment(${a.id})" title="Delete">🗑️</button>
@@ -380,6 +469,7 @@ function toggleAssignment(id) {
   if (a) a.done = !a.done;
   safeJsonSet("assignments", assignments);
   loadAssignments();
+  if (document.getElementById("pendingAssignmentCount")) initDashboard();
 }
 
 function deleteAssignment(id) {
@@ -387,6 +477,7 @@ function deleteAssignment(id) {
   assignments = assignments.filter(a => a.id !== id);
   safeJsonSet("assignments", assignments);
   loadAssignments();
+  if (document.getElementById("pendingAssignmentCount")) initDashboard();
   showNotification("Assignment removed");
 }
 
@@ -750,6 +841,8 @@ function loadNoticeBoard() {
       </div>
     `;
   });
+
+  if (document.getElementById("noticeCount")) initDashboard();
 }
 
 function addNotice() {
