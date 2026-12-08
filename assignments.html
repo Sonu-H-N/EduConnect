@@ -77,6 +77,23 @@
       </div>
     </div>
 
+    <!-- Assignment filters -->
+    <div class="assignment-controls" aria-label="Assignment filters">
+      <input
+        type="search"
+        id="assignmentSearch"
+        class="input-field"
+        placeholder="Search assignments"
+        aria-label="Search assignments"
+      >
+      <div class="assignment-filters" role="group" aria-label="Filter assignments">
+        <button type="button" class="assignment-filter active" data-filter="all">All</button>
+        <button type="button" class="assignment-filter" data-filter="pending">Pending</button>
+        <button type="button" class="assignment-filter" data-filter="completed">Completed</button>
+        <button type="button" class="assignment-filter" data-filter="overdue">Overdue</button>
+      </div>
+    </div>
+
     <!-- Assignment List -->
     <div id="assignmentList"></div>
 
